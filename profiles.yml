@@ -1,7 +1,9 @@
-dbt_demo:
+# Lives in the repo root so no ~/.dbt setup is needed: run dbt with --profiles-dir .
+# (or set DBT_PROFILES_DIR to this folder).
+clinic:
   target: dev
   outputs:
     dev:
       type: duckdb
-      path: dbt_demo.duckdb
+      path: clinic.duckdb   # a single local file, created on first run
       threads: 4

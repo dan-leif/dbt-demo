@@ -1,2 +1,3 @@
-dbt-core>=1.10,<2
-dbt-duckdb>=1.10,<2
+# dbt-duckdb pulls in dbt-core and DuckDB; versions pinned so every run matches.
+dbt-duckdb==1.11.1
+dbt-core==1.12.8

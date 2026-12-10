@@ -1,7 +1,7 @@
-name: dbt_demo
+name: clinic
 version: "1.0.0"
 config-version: 2
-profile: dbt_demo
+profile: clinic
 
 model-paths: ["models"]
 seed-paths: ["seeds"]
@@ -12,9 +12,30 @@ snapshot-paths: ["snapshots"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+# Run-wide "today" so ages and summaries are reproducible. Override with
+#   dbt build --vars '{as_of_date: 2026-12-31}'
+vars:
+  as_of_date: "2026-12-01"
+
+seeds:
+  clinic:
+    +schema: raw
+    # Load every seed column as text: the staging layer does the casting and cleaning.
+    raw_patients:
+      +column_types: {patient_id: varchar, first_name: varchar, last_name: varchar, sex: varchar, date_of_birth: varchar, email: varchar, phone: varchar, city: varchar}
+    raw_providers:
+      +column_types: {provider_id: varchar, provider_name: varchar, specialty: varchar, hired_on: varchar}
+    raw_appointments:
+      +column_types: {appointment_id: varchar, patient_id: varchar, provider_id: varchar, scheduled_at: varchar, status: varchar, visit_type: varchar, fee: varchar, updated_at: varchar}
+
 models:
-  dbt_demo:
+  clinic:
     staging:
       +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: table
+      +schema: intermediate
     marts:
       +materialized: table
+      +schema: marts

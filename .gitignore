@@ -1,7 +1,14 @@
+# Python virtual environments
+.venv/
+venv/
+
+# dbt output
 target/
 dbt_packages/
 logs/
-.venv/
+
+# Local DuckDB database (rebuilt by dbt seed / dbt build)
 *.duckdb
 *.duckdb.wal
+
 .user.yml
