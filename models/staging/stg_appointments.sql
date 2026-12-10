@@ -16,6 +16,7 @@ cleaned as (
             when 'cancelled' then 'cancelled'
             when 'canceled'  then 'cancelled'
             when 'scheduled' then 'scheduled'
+            else lower(trim(status))  -- unknown spelling: keep it, so the accepted_values test flags it
         end                                                       as status,
         lower(trim(visit_type))                                   as visit_type,
         try_cast(replace({{ clean_text('fee') }}, '$', '') as decimal(10, 2)) as fee,
