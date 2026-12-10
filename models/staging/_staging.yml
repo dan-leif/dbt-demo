@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: stg_patients
+    description: Cleaned patients, one row per patient.
+    columns:
+      - name: patient_id
+        description: Patient key, e.g. P0001.
+        data_tests: [unique, not_null]
+      - name: sex
+        description: F, M or U (unknown / not recorded).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['F', 'M', 'U']
+      - name: date_of_birth
+        description: Parsed from ISO, US (MM/DD/YYYY) or YYYY/MM/DD text.
+        data_tests: [not_null]
+
+  - name: stg_providers
+    description: Cleaned providers, one row per provider.
+    columns:
+      - name: provider_id
+        data_tests: [unique, not_null]
+      - name: specialty
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Family Medicine', 'Pediatrics', 'Cardiology', 'Dermatology', 'Orthopedics']
+
+  - name: stg_appointments
+    description: Cleaned appointments, one row per appointment (latest update kept).
+    columns:
+      - name: appointment_id
+        data_tests: [unique, not_null]
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id
+      - name: provider_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_providers')
+                field: provider_id
+      - name: status
+        description: completed, no_show, cancelled or scheduled (future).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['completed', 'no_show', 'cancelled', 'scheduled']
+      - name: visit_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['new_patient', 'follow_up', 'annual_physical', 'telehealth']

@@ -1,0 +1,11 @@
+version: 2
+
+seeds:
+  - name: raw_patients
+    description: Fake patient export (made by scripts/generate_seeds.py). Messy on purpose.
+  - name: raw_providers
+    description: Fake provider list. Specialty casing is inconsistent on purpose.
+  - name: raw_appointments
+    description: >
+      Fake appointment export, Jan-Dec 2026. Status spellings vary, fees are text
+      ("$120", "120.00", blank), and one appointment appears twice.

@@ -1,13 +1,74 @@
 version: 2
 
 models:
-  - name: orders
-    description: One row per order, with the total paid.
+  - name: mart_provider_no_show_monthly
+    description: >
+      No-show rate for each provider in each month of 2026. One row per provider per
+      month with at least one booking.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [provider_id, appointment_month]
     columns:
-      - name: order_id
-        data_tests: [unique, not_null]
-  - name: customers
-    description: One row per customer, with order history and lifetime value (returns excluded).
+      - name: provider_id
+        description: Provider key (stg_providers).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_providers')
+                field: provider_id
+      - name: provider_name
+        description: Provider's display name.
+      - name: specialty
+        description: Provider's specialty.
+      - name: appointment_month
+        description: First day of the month the appointments were scheduled in.
+        data_tests: [not_null]
+      - name: booked_appointments
+        description: Every appointment booked for this provider and month, whatever its outcome.
+      - name: completed_appointments
+        description: Appointments the patient attended.
+      - name: no_show_appointments
+        description: Appointments the patient missed without cancelling.
+      - name: cancelled_appointments
+        description: Appointments cancelled ahead of time (not in the rate).
+      - name: attended_or_missed
+        description: completed + no-show = the denominator of no_show_rate.
+      - name: no_show_rate
+        description: no_show_appointments / attended_or_missed, 0 to 1. Null when nothing was attended or missed (e.g. a future month).
+
+  - name: mart_patient_visit_summary
+    description: One row per patient with their appointment history and billing total.
     columns:
-      - name: customer_id
+      - name: patient_id
+        description: Patient key (stg_patients).
         data_tests: [unique, not_null]
+      - name: patient_name
+        description: First and last name, cleaned.
+      - name: sex
+        description: F, M or U.
+      - name: age_band
+        description: Age band on the as_of_date var (age_band macro).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['0-17', '18-34', '35-49', '50-64', '65+', 'unknown']
+      - name: total_appointments
+        description: Every appointment booked, any status.
+      - name: completed_visits
+        description: Appointments attended.
+      - name: no_shows
+        description: Appointments missed without cancelling.
+      - name: cancellations
+        description: Appointments cancelled ahead of time.
+      - name: no_show_rate
+        description: no_shows / (completed_visits + no_shows), 0 to 1; null with no attended or missed visits.
+      - name: first_visit_date
+        description: Date of the first completed visit.
+      - name: last_visit_date
+        description: Date of the most recent completed visit.
+      - name: distinct_providers
+        description: How many different providers the patient has booked with.
+      - name: total_billed
+        description: Sum of fees for completed visits (blank fees count as 0).

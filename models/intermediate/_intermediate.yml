@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_appointments_enriched
+    description: >
+      Incremental. Each appointment joined to its patient and provider, with
+      boolean outcome flags and the patient's age band at the visit (age_band macro).
+    columns:
+      - name: appointment_id
+        data_tests: [unique, not_null]
+      - name: patient_name
+        description: Null would mean the patient join failed.
+        data_tests: [not_null]
+      - name: provider_name
+        description: Null would mean the provider join failed.
+        data_tests: [not_null]
+      - name: patient_age_band_at_visit
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['0-17', '18-34', '35-49', '50-64', '65+', 'unknown']
