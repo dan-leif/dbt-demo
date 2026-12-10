@@ -1,0 +1,10 @@
+id,order_id,payment_method,amount_cents
+1,1,credit_card,1500
+2,2,bank_transfer,2300
+3,3,credit_card,999
+4,4,gift_card,4200
+5,5,credit_card,1800
+6,6,coupon,500
+7,7,credit_card,3100
+8,8,bank_transfer,2750
+9,4,credit_card,800

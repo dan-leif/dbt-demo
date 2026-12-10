@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: orders
+    description: One row per order, with the total paid.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+  - name: customers
+    description: One row per customer, with order history and lifetime value (returns excluded).
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]

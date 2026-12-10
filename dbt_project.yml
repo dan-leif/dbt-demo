@@ -1,0 +1,20 @@
+name: dbt_demo
+version: "1.0.0"
+config-version: 2
+profile: dbt_demo
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+snapshot-paths: ["snapshots"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  dbt_demo:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
