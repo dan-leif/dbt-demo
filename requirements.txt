@@ -1,3 +1,8 @@
 # dbt-duckdb pulls in dbt-core and DuckDB; versions pinned so every run matches.
 dbt-duckdb==1.11.1
 dbt-core==1.12.8
+
+# Column-level lineage page (docs/lineage). sqlglot is held at 30.18.0 because
+# dbt-colibri 0.3.7 breaks on sqlglot 30.19+ (it renamed Scope.union_scopes).
+dbt-colibri==0.3.7
+sqlglot[c]==30.18.0

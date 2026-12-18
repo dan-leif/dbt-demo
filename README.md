@@ -10,6 +10,7 @@ The AD data is **fake**: the domain is `corp.example.com` and every person and g
 ![What the project does](images/overview.svg)
 
 **Browse the docs and lineage graph:** https://dan-leif.github.io/dbt-demo/
+**Column-level lineage:** https://dan-leif.github.io/dbt-demo/lineage/
 (`images/overview.png` is the same picture for slides.)
 
 ---
@@ -109,9 +110,10 @@ python -c "import duckdb; print(duckdb.connect('ad_demo.duckdb').sql('select acc
 
   Or open `ad_demo.duckdb` in any tool that reads DuckDB (DBeaver, the DuckDB CLI, VS Code extensions).
 
-> **Column-level lineage** ("where does this column come from?") isn't part of free dbt Core's docs;
-> it's in paid dbt Cloud. The bottom row of the picture above traces one column by hand, and each
-> model's **Code** tab shows exactly how its columns are made.
+- **Column lineage:** https://dan-leif.github.io/dbt-demo/lineage/ shows where every column comes
+  from and goes to, e.g. `mart_account_health.is_stale` back to AD's raw `lastLogonTimestamp` and
+  `userAccountControl`. dbt's own docs only draw tables, so this page is made by
+  [dbt-colibri](https://github.com/b-ned/dbt-colibri), a free open-source tool (see below).
 
 ---
 
@@ -190,7 +192,27 @@ Copy-Item target\static_index.html docs\index.html
 
 This makes one self-contained HTML page. GitHub Pages serves `docs/index.html` at the link above, so
 commit and push it after changing models or descriptions. For a local copy with live reload, run
-`dbt docs generate` and then `dbt docs serve`.
+`dbt docs generate` and then `dbt docs serve`. The docs' front page comes from `models/overview.md`.
+
+### Column lineage page (dbt-colibri)
+
+[dbt-colibri](https://github.com/b-ned/dbt-colibri) reads the files dbt writes in `target/` and works
+out, column by column, where each value comes from. It produces one HTML page, like the docs.
+
+```powershell
+dbt docs generate
+$env:PYTHONIOENCODING = "utf-8"     # colibri prints emoji; the Windows console needs UTF-8
+colibri generate --output-dir docs/lineage --disable-telemetry
+```
+
+Open `docs/lineage/index.html`, or the published copy at https://dan-leif.github.io/dbt-demo/lineage/.
+Search for a column, or pick a model, to see what feeds it and what it feeds.
+`--disable-telemetry` stops the page from sending anonymous usage stats.
+
+`requirements.txt` holds the parser it uses, `sqlglot`, at 30.18.0. dbt-colibri 0.3.7 allows any
+newer version, but sqlglot 30.19 renamed something colibri relies on, and every model with a `union`
+(including the recursive nested-group model) then fails to parse. Remove the pin once colibri is
+updated.
 
 Useful commands:
 
