@@ -1,17 +1,49 @@
-# dbt-demo: a clinic analytics project for learning dbt
+# dbt-demo: Active Directory analytics with dbt
 
-A small, complete [dbt](https://docs.getdbt.com/) project that runs on your laptop with
-[DuckDB](https://duckdb.org/). You don't need a database server, a cloud account or any credentials.
-The data is a **fake** clinic (patients, providers, appointments) made up by a script. None of it is real.
+A small, self-contained [dbt](https://docs.getdbt.com/) project that turns a raw **Active Directory**
+extract into tables that answer everyday access questions: **who has access to what**, **which accounts
+are risky**, and **which groups need cleanup**.
 
-What you'll see:
+It runs on your laptop with [DuckDB](https://duckdb.org/), with no server, cloud account or credentials.
+The AD data is **fake**: the domain is `corp.example.com` and every person and group is invented by a script.
 
-- **Seeds**: CSV files loaded into the database
-- **Three layers of models**: staging → intermediate → marts, all wired together with `ref()`
-- **An incremental model** that only processes new or changed rows
-- **Jinja macros**: reusable SQL snippets, including an age-band calculation
-- **Tests**: `unique`, `not_null`, `accepted_values`, `relationships`, a custom generic test and a singular test
-- **Docs**: descriptions for every mart column, published as one static HTML page in `docs/index.html`
+![What the project does](images/overview.svg)
+
+**Browse the docs and lineage graph:** https://dan-leif.github.io/dbt-demo/
+(`images/overview.png` is the same picture for slides.)
+
+---
+
+## The idea in one paragraph
+
+At work, AD is already copied into a "bronze" table as-is: AD's own column names, Windows timestamp
+numbers, account settings packed into bit flags, group membership stored as long distinguished names.
+dbt takes it from there in three steps. **Clean** makes it readable, **connect** joins users, managers
+and nested groups, and **answer** builds the final tables people use. Each step is a plain SQL file, and
+tests run after every step. Documentation, including a dependency graph, is generated automatically.
+
+## What's in the data
+
+Three seed files (CSVs in `seeds/`), shaped like an AD extract:
+
+| Seed | Rows | What it is |
+|---|---|---|
+| `raw_ad_users` | 190 | User accounts: `sAMAccountName`, `distinguishedName`, `manager`, `userAccountControl`, `lastLogonTimestamp`, ... |
+| `raw_ad_groups` | 35 | Groups: name, `groupType` (scope + security/distribution), owner (`managedBy`) |
+| `raw_ad_group_members` | 301 | One row per group + member. A member can be a user or another group |
+
+Problems planted on purpose for dbt to find and fix:
+
+- department spelled many ways (`FIN`, `finance `, `I.T.` ...)
+- the same name written in different case or spacing in different tables
+- 16 people who left (disabled) but are still in groups, one of them a Domain Admin
+- 9 stale accounts, 4 never used, 3 contractors past their expiry date and still enabled
+- service accounts whose password never expires
+- 4 memberships pointing at accounts that no longer exist
+- 2 empty groups
+
+To change the fake data, edit `scripts/generate_seeds.py`, run `python scripts/generate_seeds.py`,
+then `dbt seed`. The script always produces the same files until you change it.
 
 ---
 
@@ -33,7 +65,7 @@ If PowerShell refuses to run `Activate.ps1`, allow local scripts for your user o
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-Tell dbt the connection settings are in this folder. Run this in each new terminal, or set it permanently in your user environment variables:
+Tell dbt its connection settings are in this folder. Do this in each new terminal, or set it permanently in your user environment variables:
 
 ```powershell
 $env:DBT_PROFILES_DIR = "."
@@ -52,136 +84,102 @@ The last line should say `All checks passed!`.
 ## Run it
 
 ```powershell
-dbt seed        # load the CSVs in seeds/ into the database (schema "raw")
-dbt build       # run every model and every test, in dependency order
+dbt seed      # load the three CSVs into the database (schema "bronze")
+dbt build     # build every model and run every test, in dependency order
 ```
 
-`dbt build` should end with `Done. PASS=39 WARN=0 ERROR=0`. Everything lands in one file, `clinic.duckdb`, which git ignores.
+`dbt build` ends with `Done. PASS=55 WARN=2 ERROR=0`. The two warnings are planted findings (deleted
+members, disabled admins) that dbt reports without stopping the build. Everything lands in one local
+file, `ad_demo.duckdb`.
 
-Other useful commands:
+## How to look at the results
 
-| Command | What it does |
-|---|---|
-| `dbt run` | build models only (no tests) |
-| `dbt test` | run tests only |
-| `dbt build -s stg_patients` | one model and its tests |
-| `dbt build -s stg_patients+` | that model and everything downstream of it |
-| `dbt build -s +mart_patient_visit_summary` | that model and everything it depends on |
-| `dbt build --full-refresh` | rebuild incremental models from scratch |
-| `dbt compile -s int_appointments_enriched` | show the SQL after Jinja runs (in `target/compiled/`) |
-| `dbt docs generate` then `dbt docs serve` | browse the docs and lineage graph at http://localhost:8080 |
-| `dbt clean` | delete `target/` |
-
-To look at the data yourself:
+- **Raw data:** open any CSV in [`seeds/`](seeds) on GitHub. GitHub shows CSVs as searchable tables.
+- **Docs site:** https://dan-leif.github.io/dbt-demo/. The **Project** tab on the left lists
+  models by folder, and **Database** lists them by schema. Click a model for its description, columns,
+  tests and SQL.
+- **Lineage graph:** on the docs site, click the round button at the bottom right
+  (**View Lineage Graph**). It shows how every table feeds the next, from the seeds to the marts. Open a
+  model first and the graph centres on it.
+- **Query the tables yourself**, after `dbt build`:
 
 ```powershell
-python -c "import duckdb; print(duckdb.connect('clinic.duckdb').sql('select * from marts.mart_provider_no_show_monthly limit 10'))"
+python -c "import duckdb; print(duckdb.connect('ad_demo.duckdb').sql('select account_name, risk_reasons from marts.mart_account_health where risk_count > 0'))"
 ```
+
+  Or open `ad_demo.duckdb` in any tool that reads DuckDB (DBeaver, the DuckDB CLI, VS Code extensions).
+
+> **Column-level lineage** ("where does this column come from?") isn't part of free dbt Core's docs;
+> it's in paid dbt Cloud. The bottom row of the picture above traces one column by hand, and each
+> model's **Code** tab shows exactly how its columns are made.
 
 ---
 
-## How the project is laid out
+## The layers
 
 ```
-seeds/                  raw CSVs + their descriptions (_seeds.yml)
-models/
-  staging/              stg_*  - one view per seed: rename, cast, clean
-  intermediate/         int_*  - joins and business logic (incremental)
-  marts/                mart_* - final tables people query
-macros/                 reusable Jinja/SQL
-tests/                  singular tests (plain SQL)
-scripts/                generate_seeds.py - makes the fake data
-docs/index.html         static docs site
-dbt_project.yml         project settings: folders, materializations, schemas, vars
-profiles.yml            connection: a local DuckDB file
+seeds/                    bronze: the AD extract as-is
+models/staging/           1. clean   - one view per seed (stg_*)
+models/intermediate/      2. connect - joins and nested groups (int_*)
+models/marts/             3. answer  - final tables (mart_*)
+macros/                   reusable SQL snippets
+tests/                    custom checks
 ```
 
-### Seeds (`seeds/`)
+### 1. Clean: `models/staging/`
 
-dbt loads small CSVs with `dbt seed`. `dbt_project.yml` loads every column as text (`+column_types`),
-so all the cleaning happens in SQL where you can see it. The data is messy on purpose:
+There's one view per seed. These models rename, convert and decode, and never join anything.
 
-- names and cities in random case with stray spaces (`UMA`, `  Reyes `, `hillcrest`)
-- sex written as `F`, `f`, `Female`, ` M`, `male` or left blank
-- dates of birth in three formats (`1972-03-16`, `03/16/1972`, `1972/03/16`)
-- appointment statuses spelled 14 ways (`No-Show`, `NOSHOW`, `no show`, `Canceled`, `completed `, ...)
-- fees as text (`$120`, `120.00`, `120`, blank)
-- one appointment exported twice, plus ids with lowercase letters or a leading space
+- `stg_ad_users`: Windows FILETIME numbers → real dates; `userAccountControl` bits → `is_enabled`,
+  `password_never_expires`, `password_not_required`; department spellings merged; `svc_*` accounts
+  marked as service accounts.
+- `stg_ad_groups`: `groupType` → `group_scope` (global / domain local / universal) and
+  `group_category` (security / distribution).
+- `stg_ad_group_members`: DNs normalised so they match whatever their case or spacing.
 
-To make different fake data, edit and re-run `python scripts/generate_seeds.py`, then `dbt seed`.
-It uses a fixed random seed, so the output is the same every time until you change the script.
+### 2. Connect: `models/intermediate/`
 
-### Staging (`models/staging/`, views)
+- `int_ad_users_enriched`: each user with their manager's name. This is the **incremental** model:
+  after the first build, each run only processes users whose `whenChanged` is newer than last time.
+  That's how a daily AD load stays fast.
+- `int_ad_memberships_resolved`: follows groups inside groups with a recursive query. If Jane is in
+  `GG-Finance-Users`, which is inside `GG-All-Staff`, which is inside `DL-Intranet-Read`, she gets a
+  row for all three, with the chain that got her there.
 
-There's one model per seed and each one reads its seed with `ref('raw_...')`. Staging models only
-**rename, cast and clean**. They don't join anything:
+### 3. Answer: `models/marts/`
 
-- `stg_patients`: title-cases names, maps sex to `F`/`M`/`U`, parses all three date formats, lowercases emails, formats phone numbers
-- `stg_providers`: fixes specialty casing
-- `stg_appointments`: maps the 14 status spellings to 4 values (`completed`, `no_show`, `cancelled`, `scheduled`), turns fee text into a number, and keeps only the latest row for each `appointment_id` (`qualify row_number() ...`)
+Every column has a description, which you can see on the docs site.
 
-They're built as **views**, so they cost nothing to store and always show the current seed data.
+- `mart_user_access`: one row per user per group they're effectively in. Shows `direct` or `nested`
+  access and the `granted_via` chain.
+- `mart_account_health`: one row per account, with yes/no flags (stale, never logged on, expired but
+  enabled, password never expires, password not required, disabled but still in groups), a
+  `risk_count` and readable `risk_reasons`. "Stale" means no logon for 90 days. Change it with
+  `dbt build --vars "{stale_after_days: 60}"`.
+- `mart_group_summary`: one row per group: owner, direct and nested members, real reach in
+  users, how many of them are disabled, members that no longer exist, and whether it's empty.
 
-### Intermediate (`models/intermediate/`, incremental)
+### Macros: `macros/`
 
-`int_appointments_enriched` joins each appointment to its patient and provider. It adds true/false
-outcome flags (`is_no_show`, ...) and the patient's age band at the time of the visit.
-
-This is the **incremental** model:
-
-```sql
-{{ config(materialized='incremental', unique_key='appointment_id', incremental_strategy='delete+insert') }}
-...
-{% if is_incremental() %}
-where updated_at > (select max(updated_at) from {{ this }})
-{% endif %}
-```
-
-- The first run, or any run with `--full-refresh`, builds the whole table.
-- Later runs only read appointments with a newer `updated_at`. Rows with the same `appointment_id` are replaced and new ones are added.
-- `{{ this }}` means "this model's existing table". Run `dbt compile -s int_appointments_enriched` to see the SQL dbt generates.
-
-### Marts (`models/marts/`, tables)
-
-These are the tables an analyst or a dashboard would use. Every column has a description in `_marts.yml`.
-
-- `mart_provider_no_show_monthly`: one row per provider per month, with booked, completed, no-show
-  and cancelled counts, and the **no-show rate** = no-shows ÷ (completed + no-shows). Cancellations and
-  future bookings are counted but left out of the rate.
-- `mart_patient_visit_summary`: one row per patient, with total, completed, no-show and cancelled
-  counts, their no-show rate, first and last visit, how many providers they've seen, total billed,
-  and their age band today.
-
-"Today" is the `as_of_date` variable in `dbt_project.yml`, so results are the same on every run.
-Override it like this: `dbt build --vars "{as_of_date: '2026-12-31'}"`.
-
-### Macros (`macros/`)
-
-Macros are Jinja functions that write SQL for you.
-
-- `age_band(birth_date, as_of)`: gives a band (`0-17`, `18-34`, `35-49`, `50-64`, `65+`, `unknown`).
-  Used twice: age at the visit (intermediate) and age today (patient mart).
-- `clean_text(col)` / `title_case(col)`: trim, turn empty strings into null, capitalise each word.
-- `generate_schema_name`: overrides a dbt built-in so the schemas are called `staging` / `marts`
-  instead of `main_staging` / `main_marts`.
-- `test_unique_combination.sql`: a **custom generic test** (`{% test %}`), used on the
-  provider-month mart to check that each provider + month pair appears only once.
+- `filetime_to_timestamp`: AD's 100-nanosecond-ticks-since-1601 → timestamp. 0 and the max value
+  mean "never", so they become null.
+- `normalize_dn`: makes distinguished names comparable.
+- `has_flag`: reads one bit of a flag number such as `userAccountControl`.
+- `clean_text`, `title_case`: trim text and turn empty strings into null.
+- `generate_schema_name`: names the schemas `bronze` / `staging` / `marts` rather than `main_staging` and so on.
+- `test_unique_combination.sql`: a custom test that checks a combination of columns is unique.
 
 ### Tests
 
-Generic tests are listed in the YAML files next to the models:
-
-| Test | Example | Fails when |
+| Kind | Example | Fails when |
 |---|---|---|
-| `unique` | `stg_patients.patient_id` | an id appears twice |
-| `not_null` | `int_appointments_enriched.patient_name` | a value is missing (here: a join didn't match) |
-| `accepted_values` | `stg_appointments.status` | a value isn't in the list |
-| `relationships` | `stg_appointments.provider_id` → `stg_providers` | an id points at nothing |
+| `unique`, `not_null` | `stg_ad_users.user_guid` | an id is duplicated or missing |
+| `accepted_values` | `stg_ad_groups.group_scope` | a value isn't in the known list |
+| `relationships` | `stg_ad_group_members.group_dn_key` → `stg_ad_groups` | a row points at nothing |
+| custom generic | `unique_combination` on user + group | the same pair appears twice |
+| singular, **warn** | `tests/members_point_to_real_objects.sql` | reports without stopping the build |
 
-A **singular test** is a SQL file in `tests/` that selects the bad rows: zero rows means it passes.
-`assert_no_show_rate_between_0_and_1.sql` is one.
-
-`dbt build` runs each model's tests right after building it. If a test fails, the models downstream are skipped.
+A test that fails stops the models after it from being built, so bad data doesn't flow into the marts.
 
 ### Docs
 
@@ -190,10 +188,19 @@ dbt docs generate --static
 Copy-Item target\static_index.html docs\index.html
 ```
 
-`--static` writes one self-contained HTML file with the model list, column descriptions,
-tests and lineage graph built in. Commit `docs/index.html` and turn on **GitHub Pages** (Settings → Pages →
-Deploy from a branch → `main` / `/docs`). GitHub Pages needs a public repo, or a paid plan for a private one.
-You can also double-click `docs/index.html` to open it locally.
+This makes one self-contained HTML page. GitHub Pages serves `docs/index.html` at the link above, so
+commit and push it after changing models or descriptions. For a local copy with live reload, run
+`dbt docs generate` and then `dbt docs serve`.
+
+Useful commands:
+
+| Command | What it does |
+|---|---|
+| `dbt build -s mart_account_health` | one model and its tests |
+| `dbt build -s +mart_account_health` | that model and everything it depends on |
+| `dbt build -s stg_ad_users+` | that model and everything downstream |
+| `dbt build --full-refresh` | rebuild the incremental model from scratch |
+| `dbt compile -s int_ad_memberships_resolved` | show the final SQL (in `target/compiled/`) |
 
 ---
 
@@ -201,78 +208,53 @@ You can also double-click `docs/index.html` to open it locally.
 
 ### 1. Break a test on purpose
 
-Open `seeds/raw_appointments.csv` and change one status to something new, e.g. `rescheduled`. Then:
+In `seeds/raw_ad_users.csv`, change one user's `department` to `Purchasing`, then run:
 
 ```powershell
 dbt seed
 dbt build
 ```
 
-`accepted_values_stg_appointments_status...` fails, and the intermediate model and marts are **skipped**:
-bad data doesn't flow downstream. To see the rows that failed:
+`accepted_values_stg_ad_users_department...` fails and everything downstream is **skipped**: bad data
+stops at staging. To fix it properly, either add `Purchasing` to the allowed list in
+`models/staging/_staging.yml`, or map it to an existing department in `stg_ad_users.sql`. Then rebuild.
 
-```powershell
-dbt test -s stg_appointments --store-failures
-```
-
-This saves the failing rows in a table. The output tells you its name.
-
-Now fix it the right way. Either map `rescheduled` in `stg_appointments.sql`, or add it to the
-accepted values in `_staging.yml`. Rebuild until everything passes again.
-
-Other things to break: change a `provider_id` in the appointments CSV to `D999` (fails `relationships`),
-or duplicate a line in `raw_patients.csv` (fails `unique`).
+Also try: changing a membership row's group DN to a group that doesn't exist (fails `relationships`), or
+duplicating a group row (fails `unique`).
 
 ### 2. Add a new model
 
-Add a mart for no-show rate by **visit type and age band**. Create `models/marts/mart_no_show_by_segment.sql`:
+Add a headcount by department. Create `models/marts/mart_department_headcount.sql`:
 
 ```sql
 select
-    visit_type,
-    patient_age_band_at_visit as age_band,
-    count(*) filter (where is_no_show) as no_shows,
-    count(*) filter (where is_completed or is_no_show) as attended_or_missed,
-    round(count(*) filter (where is_no_show)::double
-          / nullif(count(*) filter (where is_completed or is_no_show), 0), 4) as no_show_rate
-from {{ ref('int_appointments_enriched') }}
-group by all
+    department,
+    count(*) filter (where is_enabled and account_type = 'person')   as active_people,
+    count(*) filter (where not is_enabled)                           as disabled_accounts,
+    count(*) filter (where is_stale)                                 as stale_accounts
+from {{ ref('mart_account_health') }}
+group by department
+order by active_people desc
 ```
-
-Then run it:
 
 ```powershell
-dbt build -s mart_no_show_by_segment
+dbt build -s mart_department_headcount
 ```
 
-Because it uses `ref()`, dbt knows it depends on the intermediate model. Run
-`dbt docs generate` and `dbt docs serve` to see it in the lineage graph. Then add it to `_marts.yml`
-with descriptions and a test, e.g. `unique_combination` on `[visit_type, age_band]`.
+Because it uses `ref()`, dbt knows what it depends on. Regenerate the docs and it appears in the
+lineage graph. Add it to `models/marts/_marts.yml` with descriptions and a `unique` test on `department`.
 
 ### 3. Change a model to incremental
 
-`mart_provider_no_show_monthly` rebuilds the whole table every run. Make it incremental so it only
-recomputes recent months. Add this to the top of the file:
+`mart_user_access` is rebuilt in full every run. To make it incremental, add this at the top of the file:
 
 ```sql
-{{ config(materialized='incremental', unique_key=['provider_id', 'appointment_month'],
+{{ config(materialized='incremental', unique_key=['user_guid', 'group_guid'],
           incremental_strategy='delete+insert') }}
 ```
 
-Then add this filter inside the `appts` CTE:
-
-```sql
-    {% if is_incremental() %}
-    where appointment_month >= (select max(appointment_month) - interval 2 month from {{ this }})
-    {% endif %}
-```
-
-Run `dbt build -s mart_provider_no_show_monthly` twice. The first run says `incremental model`
-and builds everything. The second only reprocesses the last few months: open
-`target/compiled/clinic/models/marts/mart_provider_no_show_monthly.sql` after each run and look for the
-`where appointment_month >= ...` line, which only appears on incremental runs. Run `dbt build --full-refresh -s mart_provider_no_show_monthly` to
-rebuild it from scratch.
-
-To watch the existing incremental model pick up a change: edit an appointment's `status` **and** move
-its `updated_at` later in `raw_appointments.csv`. Then run `dbt seed` and
-`dbt build -s int_appointments_enriched+`. Only that row is reprocessed, and the marts update.
+Run `dbt build -s mart_user_access` twice. The log says `incremental model` and, as written, it still
+reprocesses every row: there's no filter yet. Ask yourself what should decide which rows to redo. In AD
+a group change bumps the group's `whenChanged`, not the user's. That's the real-world catch with
+incremental models: picking the right "what changed" column. `int_ad_users_enriched` shows the simple
+case. Undo the change with `dbt build --full-refresh -s mart_user_access` after removing the config.

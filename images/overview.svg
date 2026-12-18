@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .h1 { font-size: 28px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 15px; fill: #475569; }
+      .stage { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; fill: #ffffff; }
+      .title { font-size: 19px; font-weight: 700; fill: #0f172a; }
+      .body { font-size: 14px; fill: #334155; }
+      .small { font-size: 12px; fill: #64748b; }
+      .mono { font-family: Consolas, Menlo, monospace; font-size: 12px; fill: #475569; }
+      .card { font-size: 14px; font-weight: 600; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="760" fill="#ffffff"/>
+
+  <text x="40" y="52" class="h1">Active Directory → dbt: from a raw extract to answers</text>
+  <text x="40" y="80" class="sub">dbt turns the copied AD tables into clean, connected, tested tables that answer access and account questions.</text>
+
+  <!-- ===== column 1: source ===== -->
+  <rect x="40" y="108" width="250" height="30" rx="15" fill="#64748b"/>
+  <text x="165" y="128" class="stage" text-anchor="middle">SOURCE (BRONZE)</text>
+  <rect x="40" y="150" width="250" height="330" rx="14" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="60" y="182" class="title">Active Directory</text>
+  <text x="60" y="204" class="body">Copied as-is, AD's own format</text>
+  <rect x="60" y="222" width="210" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="76" y="250" class="card">👤 Users</text>
+  <rect x="60" y="276" width="210" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="76" y="304" class="card">👥 Groups</text>
+  <rect x="60" y="330" width="210" height="44" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="76" y="358" class="card">🔗 Who is in which group</text>
+  <text x="60" y="404" class="small">In this demo: fake CSV files</text>
+  <text x="60" y="422" class="small">("seeds"). At work: the tables a</text>
+  <text x="60" y="440" class="small">Fabric Dataflow already lands.</text>
+
+  <line x1="294" y1="315" x2="326" y2="315" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- ===== column 2: staging ===== -->
+  <rect x="330" y="108" width="250" height="30" rx="15" fill="#2563eb"/>
+  <text x="455" y="128" class="stage" text-anchor="middle">1 · CLEAN (STAGING)</text>
+  <rect x="330" y="150" width="250" height="330" rx="14" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="350" y="182" class="title">Make it readable</text>
+  <text x="350" y="214" class="body">• Plain column names</text>
+  <text x="350" y="242" class="body">• Windows timestamps → dates</text>
+  <text x="350" y="270" class="body">• Account codes → yes/no</text>
+  <text x="362" y="288" class="small">(enabled? password expires?)</text>
+  <text x="350" y="316" class="body">• Department spellings merged</text>
+  <text x="362" y="334" class="small">("FIN", "finance " → Finance)</text>
+  <text x="350" y="362" class="body">• Names made matchable</text>
+  <text x="362" y="380" class="small">(same person, any spelling)</text>
+  <text x="350" y="416" class="mono">stg_ad_users</text>
+  <text x="350" y="434" class="mono">stg_ad_groups</text>
+  <text x="350" y="452" class="mono">stg_ad_group_members</text>
+
+  <line x1="584" y1="315" x2="616" y2="315" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- ===== column 3: intermediate ===== -->
+  <rect x="620" y="108" width="250" height="30" rx="15" fill="#7c3aed"/>
+  <text x="745" y="128" class="stage" text-anchor="middle">2 · CONNECT</text>
+  <rect x="620" y="150" width="250" height="330" rx="14" fill="#f5f3ff" stroke="#ddd6fe"/>
+  <text x="640" y="182" class="title">Join the pieces</text>
+  <text x="640" y="214" class="body">• Attach each user's manager</text>
+  <text x="640" y="242" class="body">• Follow groups inside groups</text>
+  <rect x="640" y="258" width="210" height="112" rx="8" fill="#ffffff" stroke="#ddd6fe"/>
+  <text x="652" y="280" class="small">Jane is only listed in one group,</text>
+  <text x="652" y="296" class="small">but that group sits inside others:</text>
+  <text x="652" y="318" class="mono">Jane → GG-Finance-Users</text>
+  <text x="694" y="336" class="mono">→ GG-All-Staff</text>
+  <text x="694" y="354" class="mono">→ DL-Intranet-Read</text>
+  <text x="640" y="398" class="body">Only changed users are</text>
+  <text x="640" y="416" class="body">reprocessed each run.</text>
+  <text x="640" y="443" class="mono">int_ad_users_enriched</text>
+  <text x="640" y="461" class="mono">int_ad_memberships_resolved</text>
+
+  <line x1="874" y1="315" x2="906" y2="315" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+  <!-- ===== column 4: marts ===== -->
+  <rect x="910" y="108" width="250" height="30" rx="15" fill="#059669"/>
+  <text x="1035" y="128" class="stage" text-anchor="middle">3 · ANSWER (MARTS)</text>
+  <rect x="910" y="150" width="250" height="330" rx="14" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <rect x="926" y="166" width="218" height="94" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="940" y="192" class="card">Who has access to what?</text>
+  <text x="940" y="214" class="small">Every user × group, and how</text>
+  <text x="940" y="230" class="small">they got it (direct or nested)</text>
+  <text x="940" y="250" class="mono">mart_user_access</text>
+  <rect x="926" y="270" width="218" height="94" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="940" y="296" class="card">Which accounts are risky?</text>
+  <text x="940" y="318" class="small">Stale, expired but enabled,</text>
+  <text x="940" y="334" class="small">disabled but still in groups …</text>
+  <text x="940" y="354" class="mono">mart_account_health</text>
+  <rect x="926" y="374" width="218" height="94" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="940" y="400" class="card">Which groups need cleanup?</text>
+  <text x="940" y="422" class="small">Owners, real reach, empty</text>
+  <text x="940" y="438" class="small">groups, deleted members</text>
+  <text x="940" y="458" class="mono">mart_group_summary</text>
+
+  <!-- ===== tests + docs band ===== -->
+  <rect x="40" y="500" width="830" height="84" rx="14" fill="#fffbeb" stroke="#fde68a"/>
+  <text x="60" y="530" class="title">✔ Tests check every step</text>
+  <text x="60" y="556" class="body">No duplicate or missing ids · only known values · every link points somewhere real</text>
+  <text x="60" y="574" class="small">Warnings (don't stop the build): members that were deleted from AD, disabled accounts with admin rights</text>
+  <rect x="910" y="500" width="250" height="84" rx="14" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="930" y="530" class="title">📖 Docs, automatically</text>
+  <text x="930" y="556" class="body">Every table and column</text>
+  <text x="930" y="574" class="body">described + lineage graph</text>
+
+  <!-- ===== one column's journey ===== -->
+  <text x="40" y="626" class="title">One column's journey</text>
+  <rect x="40" y="642" width="250" height="78" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="56" y="666" class="small">AD: lastLogonTimestamp</text>
+  <text x="56" y="692" class="mono" style="font-size:14px">134417068130000000</text>
+  <text x="56" y="710" class="small">(100-ns ticks since 1601)</text>
+  <line x1="294" y1="681" x2="326" y2="681" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="330" y="642" width="250" height="78" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="346" y="666" class="small">staging: last_logon_at</text>
+  <text x="346" y="692" class="mono" style="font-size:14px">2026-12-14 07:26</text>
+  <text x="346" y="710" class="small">a real date</text>
+  <line x1="584" y1="681" x2="616" y2="681" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="620" y="642" width="250" height="78" rx="10" fill="#f5f3ff" stroke="#ddd6fe"/>
+  <text x="636" y="666" class="small">mart: days_since_logon</text>
+  <text x="636" y="692" class="mono" style="font-size:14px">1</text>
+  <text x="636" y="710" class="small">counted from the extract date</text>
+  <line x1="874" y1="681" x2="906" y2="681" stroke="#64748b" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <rect x="910" y="642" width="250" height="78" rx="10" fill="#ecfdf5" stroke="#a7f3d0"/>
+  <text x="926" y="666" class="small">mart: is_stale</text>
+  <text x="926" y="692" class="mono" style="font-size:14px">false</text>
+  <text x="926" y="710" class="small">stale = no logon for 90+ days</text>
+</svg>
