@@ -1,0 +1,150 @@
+version: 2
+
+models:
+  - name: mart_user_access
+    description: Who has access to what. One row per user per group they are effectively in.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [user_guid, group_guid]
+    columns:
+      - name: user_guid
+        description: The user's objectGUID.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ad_users')
+                field: user_guid
+      - name: account_name
+        description: Login name (sAMAccountName).
+      - name: display_name
+        description: The user's display name.
+      - name: department
+        description: Cleaned department.
+      - name: account_type
+        description: person or service.
+      - name: is_enabled
+        description: Whether the account can sign in.
+      - name: group_guid
+        description: The group's objectGUID.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ad_groups')
+                field: group_guid
+      - name: group_name
+        description: The group's name (sAMAccountName).
+      - name: group_scope
+        description: global, domain local or universal.
+      - name: group_category
+        description: security or distribution.
+      - name: access_type
+        description: direct (the user is listed in the group) or nested (through other groups).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['direct', 'nested']
+      - name: nesting_depth
+        description: 1 = direct, 2 = through one group, ...
+      - name: granted_via
+        description: For nested access, the chain of groups in between, e.g. "GG-Finance-Users > GG-All-Staff".
+
+  - name: mart_account_health
+    description: >
+      One row per account with yes/no risk flags, measured from the extract's load time.
+      Thresholds: stale_after_days var (default 90); "never logged on" ignores accounts
+      created in the last 30 days.
+    columns:
+      - name: user_guid
+        description: The user's objectGUID.
+        data_tests: [unique, not_null]
+      - name: account_name
+        description: Login name.
+      - name: display_name
+        description: Display name.
+      - name: department
+        description: Cleaned department.
+      - name: account_type
+        description: person or service.
+      - name: job_title
+        description: Title from AD.
+      - name: manager_name
+        description: Manager's display name.
+      - name: is_enabled
+        description: Whether the account can sign in.
+      - name: created_at
+        description: When the account was created (whenCreated).
+      - name: last_logon_at
+        description: Approximate last logon (lastLogonTimestamp).
+      - name: days_since_logon
+        description: Days from last logon to the extract's load time; null if never.
+      - name: password_last_set_at
+        description: When the password was last changed (pwdLastSet).
+      - name: password_age_days
+        description: Days since the password was last changed.
+      - name: account_expires_at
+        description: Expiry date; null = never expires.
+      - name: direct_groups
+        description: Groups the user is listed in directly.
+      - name: effective_groups
+        description: Groups including nested ones.
+      - name: is_privileged
+        description: Effective member of Domain Admins or GG-IT-Admins.
+      - name: is_stale
+        description: Enabled, but no logon for more than stale_after_days.
+        data_tests: [not_null]
+      - name: never_logged_on
+        description: Enabled, older than 30 days, never logged on.
+        data_tests: [not_null]
+      - name: expired_but_enabled
+        description: Past its expiry date but still enabled.
+        data_tests: [not_null]
+      - name: password_never_expires
+        description: userAccountControl flag 65536.
+        data_tests: [not_null]
+      - name: password_not_required
+        description: userAccountControl flag 32 - the account may have an empty password.
+        data_tests: [not_null]
+      - name: disabled_with_groups
+        description: Disabled, but still listed as a member of groups.
+        data_tests: [not_null]
+      - name: risk_count
+        description: How many of the six flags above are true.
+        data_tests: [not_null]
+      - name: risk_reasons
+        description: The true flags as readable text.
+
+  - name: mart_group_summary
+    description: One row per group with its owner, real reach (nesting counted) and clean-up hints.
+    columns:
+      - name: group_guid
+        description: The group's objectGUID.
+        data_tests: [unique, not_null]
+      - name: group_name
+        description: Group name.
+      - name: group_scope
+        description: global, domain local or universal.
+      - name: group_category
+        description: security or distribution.
+      - name: description
+        description: Description from AD.
+      - name: owner_name
+        description: Display name of managedBy; null when no owner is set.
+      - name: direct_user_members
+        description: Users listed in the group directly.
+      - name: nested_group_members
+        description: Groups listed in the group.
+      - name: unresolved_members
+        description: Members whose DN matches no user or group in the extract (e.g. deleted accounts).
+      - name: effective_users
+        description: Distinct users reached, nesting included.
+      - name: enabled_users
+        description: Effective users whose account is enabled.
+      - name: disabled_users
+        description: Effective users whose account is disabled.
+      - name: is_empty
+        description: No members at all - a clean-up candidate.
+      - name: is_privileged
+        description: Domain Admins or GG-IT-Admins.

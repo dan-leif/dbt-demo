@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_ad_users_enriched
+    description: Incremental. Users with their manager's name attached.
+    columns:
+      - name: user_guid
+        data_tests: [unique, not_null]
+
+  - name: int_ad_memberships_resolved
+    description: >
+      Recursive walk through nested groups: every group each user is in, directly or
+      through other groups, with the shortest chain.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [user_dn_key, group_dn_key]
+    columns:
+      - name: nesting_depth
+        description: 1 = direct member, 2 = through one group, and so on.
+        data_tests: [not_null]

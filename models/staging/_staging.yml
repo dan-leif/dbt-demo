@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: stg_ad_users
+    description: Cleaned AD users, one row per account.
+    columns:
+      - name: user_guid
+        description: objectGUID, the account's permanent id.
+        data_tests: [unique, not_null]
+      - name: account_name
+        description: sAMAccountName (the login name), lower case.
+        data_tests: [unique, not_null]
+      - name: dn_key
+        description: Normalised distinguished name, used to join memberships and managers.
+        data_tests: [unique, not_null]
+      - name: department
+        description: Department with spelling variants merged; null when blank in AD.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Executive', 'Finance', 'HR', 'IT', 'Sales', 'Operations', 'Legal', 'Marketing']
+      - name: account_type
+        description: service (sAMAccountName starts with svc_) or person.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['person', 'service']
+      - name: manager_dn_key
+        description: The manager's normalised DN.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ad_users')
+                field: dn_key
+      - name: is_enabled
+        description: False when the ACCOUNTDISABLE flag (2) is set in userAccountControl.
+        data_tests: [not_null]
+      - name: last_logon_at
+        description: lastLogonTimestamp as a timestamp. AD updates it only every 9-14 days, so it is approximate.
+
+  - name: stg_ad_groups
+    description: Cleaned AD groups, one row per group.
+    columns:
+      - name: group_guid
+        data_tests: [unique, not_null]
+      - name: group_name
+        data_tests: [unique, not_null]
+      - name: dn_key
+        data_tests: [unique, not_null]
+      - name: group_scope
+        description: Decoded from groupType.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['global', 'domain local', 'universal']
+      - name: group_category
+        description: security (can grant permissions) or distribution (mailing list only).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['security', 'distribution']
+
+  - name: stg_ad_group_members
+    description: Direct memberships, one row per group + member, DNs normalised.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [group_dn_key, member_dn_key]
+    columns:
+      - name: group_dn_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_ad_groups')
+                field: dn_key
+      - name: member_dn_key
+        description: A user's or a group's normalised DN. See the members_point_to_real_objects test.
+        data_tests: [not_null]
