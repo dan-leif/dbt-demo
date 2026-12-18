@@ -1,6 +1,6 @@
 -- One row per AD user account, in plain terms: readable column names, real
 -- timestamps instead of FILETIME numbers, the userAccountControl bit flags split
--- into true/false columns, department spellings tidied, DNs normalised for joins.
+-- into yes/no columns, department spellings tidied, DNs normalised for joins.
 with source as (
     select * from {{ ref('raw_ad_users') }}
 )
@@ -32,12 +32,12 @@ select
         else trim(department)              -- unknown spelling: kept, so a test flags it
     end                                                        as department,
     {{ clean_text('physicalDeliveryOfficeName') }}             as office,
-    {{ normalize_dn('nullif(trim(manager), \'\')') }}          as manager_dn_key,
-    case when starts_with(lower(sAMAccountName), 'svc_') then 'service' else 'person' end as account_type,
+    {{ normalize_dn("nullif(trim(manager), '')") }}            as manager_dn_key,
+    case when left(lower(sAMAccountName), 4) = 'svc_' then 'service' else 'person' end as account_type,
     userAccountControl                                         as user_account_control,
-    not {{ has_flag('userAccountControl', 2) }}                as is_enabled,
-    {{ has_flag('userAccountControl', 65536) }}                as password_never_expires,
-    {{ has_flag('userAccountControl', 32) }}                   as password_not_required,
+    {{ as_bool('not ' ~ has_flag('userAccountControl', 2)) }}  as is_enabled,
+    {{ as_bool(has_flag('userAccountControl', 65536)) }}       as password_never_expires,
+    {{ as_bool(has_flag('userAccountControl', 32)) }}          as password_not_required,
     whenCreated                                                as created_at,
     whenChanged                                                as changed_at,
     {{ filetime_to_timestamp('lastLogonTimestamp') }}          as last_logon_at,

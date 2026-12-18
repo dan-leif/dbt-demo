@@ -4,7 +4,8 @@ A small, self-contained [dbt](https://docs.getdbt.com/) project that turns a raw
 extract into tables that answer everyday access questions: **who has access to what**, **which accounts
 are risky**, and **which groups need cleanup**.
 
-It runs on your laptop with [DuckDB](https://duckdb.org/), with no server, cloud account or credentials.
+It runs on your laptop with [DuckDB](https://duckdb.org/), with no server, cloud account or credentials,
+and the same models also build into **SQL Server** (free LocalDB), so you can browse everything in SSMS.
 The AD data is **fake**: the domain is `corp.example.com` and every person and group is invented by a script.
 
 ![What the project does](images/overview.svg)
@@ -92,6 +93,63 @@ dbt build     # build every model and run every test, in dependency order
 `dbt build` ends with `Done. PASS=55 WARN=2 ERROR=0`. The two warnings are planted findings (deleted
 members, disabled admins) that dbt reports without stopping the build. Everything lands in one local
 file, `ad_demo.duckdb`.
+
+## Run it on SQL Server (LocalDB) and browse it in SSMS
+
+The same models build into SQL Server with one flag. **LocalDB** is Microsoft's free, lightweight
+SQL Server for developers: the same engine and T-SQL, it runs only for your Windows user, and it starts
+when something connects.
+
+**One-time setup**
+
+1. **LocalDB:** check whether you have it with `sqllocaldb info`. If you get "not recognized", install it
+   from the SQL Server Express installer: choose *Download Media* → *LocalDB*. Visual Studio often
+   installs it too.
+2. **ODBC Driver 18 for SQL Server**, which dbt uses to connect: `winget install Microsoft.msodbcsql.18`.
+3. Start the instance and create the database. This needs no admin rights. If several versions are
+   installed, use the newest `SqlLocalDB.exe` under `C:\Program Files\Microsoft SQL Server\<nnn>\Tools\Binn`.
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -Q "if db_id('ad_demo') is null create database ad_demo"
+```
+
+   If you don't have `sqlcmd`, open SSMS, connect to `(localdb)\MSSQLLocalDB` and run
+   `create database ad_demo`.
+
+**Build**
+
+```powershell
+dbt seed --target sqlserver
+dbt build --target sqlserver
+```
+
+**Look at it in SSMS:** connect to server `(localdb)\MSSQLLocalDB` with Windows Authentication.
+Then open *Databases → ad_demo → Tables*. The schemas match the layers: `bronze.raw_ad_*`,
+`staging.stg_ad_*` (views), `intermediate.int_ad_*` and `marts.mart_*`. For example:
+
+```sql
+select account_name, display_name, risk_reasons
+from ad_demo.marts.mart_account_health
+where risk_count > 0
+order by risk_count desc;
+```
+
+VS Code works too: in the *SQL Server (mssql)* extension, connect to the same server name.
+The connection settings are the `sqlserver` target in `profiles.yml`.
+
+**How one set of SQL runs on both:** most of the SQL is plain SQL that both databases accept. Where
+they genuinely differ, a macro hides it. dbt's `adapter.dispatch` picks the right version for the
+target (`default__...` for DuckDB, `sqlserver__...` for SQL Server):
+
+| Difference | DuckDB | SQL Server | Macro |
+|---|---|---|---|
+| yes/no columns | `boolean` | `bit` (1/0) | `as_bool(...)` |
+| FILETIME → timestamp | `make_timestamp` | `dateadd` from 1970 | `filetime_to_timestamp` |
+| recursive CTE keyword | `with recursive` | `with` | `with_recursive()` |
+| date maths, text search | | | dbt's built-in `dbt.datediff`, `dbt.dateadd`, `dbt.position` |
+
+Because SQL Server has no true/false type, yes/no columns are compared with `= 1` / `= 0` everywhere.
 
 ## How to look at the results
 

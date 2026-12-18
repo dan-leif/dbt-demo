@@ -4,8 +4,9 @@ macros:
   - name: filetime_to_timestamp
     description: >
       Turns a Windows FILETIME number (100-nanosecond ticks since 1 January 1601, UTC) into a
-      timestamp. AD stores lastLogonTimestamp, pwdLastSet and accountExpires this way. 0 and
-      9223372036854775807 mean "never" in AD, so they come back as null.
+      timestamp, to the second. AD stores lastLogonTimestamp, pwdLastSet and accountExpires
+      this way. 0 and 9223372036854775807 mean "never" in AD, so they come back as null.
+      The last step differs per database, so it is dispatched to default__ / sqlserver__filetime_seconds_to_timestamp.
     arguments:
       - name: column_name
         type: string
@@ -23,8 +24,10 @@ macros:
 
   - name: has_flag
     description: >
-      True when one bit is set in a flags number such as userAccountControl or groupType,
-      e.g. has_flag('userAccountControl', 2) = the account is disabled.
+      A true/false condition: true when one bit is set in a flags number such as
+      userAccountControl or groupType, e.g. has_flag('userAccountControl', 2) = the account is
+      disabled. Use it inside as_bool(...) or a CASE, not as a column on its own (SQL Server
+      can't select a condition directly).
     arguments:
       - name: column_name
         type: string
@@ -40,12 +43,6 @@ macros:
         type: string
         description: The text column to clean.
 
-  - name: title_case
-    description: Cleans a text column (clean_text) and capitalises the first letter of each word, e.g. '  rIVERTON ' becomes 'Riverton'.
-    arguments:
-      - name: column_name
-        type: string
-        description: The text column to format.
 
   - name: generate_schema_name
     description: >
@@ -72,3 +69,46 @@ macros:
       - name: columns
         type: list[string]
         description: The columns that together must be unique, e.g. [user_guid, group_guid].
+
+
+  - name: default__filetime_seconds_to_timestamp
+    description: DuckDB (and default) version of filetime_seconds_to_timestamp.
+    arguments:
+      - name: unix_seconds
+        type: string
+        description: SQL expression giving seconds since 1 January 1970.
+
+  - name: sqlserver__filetime_seconds_to_timestamp
+    description: SQL Server version of filetime_seconds_to_timestamp.
+    arguments:
+      - name: unix_seconds
+        type: string
+        description: SQL expression giving seconds since 1 January 1970.
+
+  - name: as_bool
+    description: >
+      Turns a condition into a yes/no column that works on both databases: boolean in
+      DuckDB, bit (1/0) in SQL Server, which has no boolean column type. Compare the result
+      with = 1 or = 0 (not "where is_enabled" on its own) so the same SQL runs on both.
+    arguments:
+      - name: condition
+        type: string
+        description: A SQL condition, e.g. 'depth = 1'.
+
+
+  - name: default__bool_type
+    description: DuckDB (and default) yes/no column type for as_bool - boolean.
+
+  - name: sqlserver__bool_type
+    description: SQL Server yes/no column type for as_bool - bit.
+
+  - name: with_recursive
+    description: >
+      The words that start a recursive CTE, which differ per database: "with recursive" in
+      DuckDB (and Postgres), plain "with" in SQL Server. Used by int_ad_memberships_resolved.
+
+  - name: default__with_recursive
+    description: DuckDB (and default) version - "with recursive".
+
+  - name: sqlserver__with_recursive
+    description: SQL Server version - "with".

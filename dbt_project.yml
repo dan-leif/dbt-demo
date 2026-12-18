@@ -23,24 +23,26 @@ seeds:
     +schema: bronze
     # Bronze = the extract as it arrived: AD attribute names and AD's own types
     # (FILETIME numbers as bigint, bit flags as integer). Cleaning happens in staging.
+    # Date-time type per database: SQL Server's "timestamp" means something else (a row
+    # version), so it gets datetime2 there.
     raw_ad_users:
       +column_types:
         userAccountControl: integer
-        whenCreated: timestamp
-        whenChanged: timestamp
+        whenCreated: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
+        whenChanged: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
         lastLogonTimestamp: bigint
         pwdLastSet: bigint
         accountExpires: bigint
-        _loaded_at: timestamp
+        _loaded_at: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
     raw_ad_groups:
       +column_types:
         groupType: integer
-        whenCreated: timestamp
-        whenChanged: timestamp
-        _loaded_at: timestamp
+        whenCreated: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
+        whenChanged: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
+        _loaded_at: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
     raw_ad_group_members:
       +column_types:
-        _loaded_at: timestamp
+        _loaded_at: "{{ 'datetime2(0)' if target.type == 'sqlserver' else 'timestamp' }}"
 
 models:
   ad_demo:

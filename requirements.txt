@@ -2,6 +2,10 @@
 dbt-duckdb==1.11.1
 dbt-core==1.12.8
 
+# SQL Server target (dbt build --target sqlserver): adapter + its ODBC client library.
+# Also needs Microsoft's "ODBC Driver 18 for SQL Server" installed in Windows.
+dbt-sqlserver[pyodbc]==1.12.3
+
 # Column-level lineage page (docs/lineage). sqlglot is held at 30.18.0 because
 # dbt-colibri 0.3.7 breaks on sqlglot 30.19+ (it renamed Scope.union_scopes).
 dbt-colibri==0.3.7

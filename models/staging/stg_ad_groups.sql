@@ -16,7 +16,7 @@ select
     case when groupType < 0 then 'security' else 'distribution' end as group_category,
     groupType                                          as group_type_raw,
     lower({{ clean_text('mail') }})                    as email,
-    {{ normalize_dn('nullif(trim(managedBy), \'\')') }} as managed_by_dn_key,
+    {{ normalize_dn("nullif(trim(managedBy), '')") }}  as managed_by_dn_key,
     whenCreated                                        as created_at,
     whenChanged                                        as changed_at,
     _loaded_at                                         as loaded_at

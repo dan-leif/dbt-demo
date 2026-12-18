@@ -1,9 +1,24 @@
 # Lives in the repo root so no ~/.dbt setup is needed: run dbt with --profiles-dir .
 # (or set DBT_PROFILES_DIR to this folder).
+#
+# Two targets, same models:
+#   dbt build                      -> dev: DuckDB, a local file, nothing to install
+#   dbt build --target sqlserver   -> SQL Server LocalDB, browse it in SSMS
 ad_demo:
   target: dev
   outputs:
     dev:
       type: duckdb
       path: ad_demo.duckdb   # a single local file, created on first run
+      threads: 4
+
+    sqlserver:
+      type: sqlserver
+      driver: "ODBC Driver 18 for SQL Server"
+      host: "(localdb)\\MSSQLLocalDB"   # SSMS server name: (localdb)\MSSQLLocalDB
+      database: ad_demo                 # create it once (see README)
+      schema: dbo
+      windows_login: true               # your Windows account, no password
+      encrypt: false                    # local only, nothing leaves the machine
+      trust_cert: true
       threads: 4

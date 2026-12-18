@@ -21,7 +21,9 @@ with users as (
 changed as (
     select * from users
     {% if is_incremental() %}
-    where changed_at > (select coalesce(max(changed_at), '1900-01-01'::timestamp) from {{ this }})
+    where changed_at > (
+        select coalesce(max(changed_at), cast('1900-01-01' as {{ dbt.type_timestamp() }})) from {{ this }}
+    )
     {% endif %}
 )
 

@@ -3,5 +3,5 @@
 
 select account_name, display_name, group_name, access_type
 from {{ ref('mart_user_access') }}
-where not is_enabled
+where is_enabled = 0
   and group_name in ('Domain Admins', 'GG-IT-Admins')

@@ -23,11 +23,9 @@ select
     g.group_name,
     g.group_scope,
     g.group_category,
-    case when a.is_direct then 'direct' else 'nested' end         as access_type,
+    case when a.is_direct = 1 then 'direct' else 'nested' end     as access_type,
     a.nesting_depth,
-    case when a.is_direct then null
-         else array_to_string(a.path_group_names[1:-2], ' > ')
-    end                                                             as granted_via
+    nullif(a.via_group_names, '')                                   as granted_via
 from access a
 join users u  on u.dn_key = a.user_dn_key
 join groups g on g.dn_key = a.group_dn_key

@@ -85,6 +85,6 @@ models:
         description: How far up the chain the group is - 1 = the user is listed in it directly, 2 = through one group, and so on.
         data_tests: [not_null]
       - name: is_direct
-        description: True when nesting_depth is 1.
-      - name: path_group_names
-        description: The shortest chain of group names from the user's direct group up to this group, e.g. [GG-Finance-Users, GG-All-Staff, DL-Intranet-Read].
+        description: Yes (1/true) when nesting_depth is 1.
+      - name: via_group_names
+        description: For nested access, the groups in between on the shortest chain, e.g. 'GG-Finance-Users > GG-All-Staff'. Empty text for direct membership.

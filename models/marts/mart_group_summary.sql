@@ -15,9 +15,9 @@ users as (
 direct as (
     select
         m.group_dn_key,
-        count(*) filter (where u.dn_key is not null)                       as direct_user_members,
-        count(*) filter (where ng.dn_key is not null)                      as nested_group_members,
-        count(*) filter (where u.dn_key is null and ng.dn_key is null)     as unresolved_members
+        sum(case when u.dn_key is not null then 1 else 0 end)                       as direct_user_members,
+        sum(case when ng.dn_key is not null then 1 else 0 end)                      as nested_group_members,
+        sum(case when u.dn_key is null and ng.dn_key is null then 1 else 0 end)     as unresolved_members
     from members m
     left join users u   on u.dn_key = m.member_dn_key
     left join groups ng on ng.dn_key = m.member_dn_key
@@ -27,9 +27,9 @@ direct as (
 effective as (
     select
         group_guid,
-        count(*)                                  as effective_users,
-        count(*) filter (where is_enabled)        as enabled_users,
-        count(*) filter (where not is_enabled)    as disabled_users
+        count(*)                                             as effective_users,
+        sum(case when is_enabled = 1 then 1 else 0 end)     as enabled_users,
+        sum(case when is_enabled = 0 then 1 else 0 end)     as disabled_users
     from {{ ref('mart_user_access') }}
     group by group_guid
 )
@@ -47,8 +47,8 @@ select
     coalesce(e.effective_users, 0)                                           as effective_users,
     coalesce(e.enabled_users, 0)                                             as enabled_users,
     coalesce(e.disabled_users, 0)                                            as disabled_users,
-    coalesce(d.direct_user_members, 0) + coalesce(d.nested_group_members, 0) = 0 as is_empty,
-    g.group_name in ('Domain Admins', 'GG-IT-Admins')                        as is_privileged
+    {{ as_bool('coalesce(d.direct_user_members, 0) + coalesce(d.nested_group_members, 0) = 0') }} as is_empty,
+    {{ as_bool("g.group_name in ('Domain Admins', 'GG-IT-Admins')") }}      as is_privileged
 from groups g
 left join direct d     on d.group_dn_key = g.dn_key
 left join effective e  on e.group_guid = g.group_guid
