@@ -1,0 +1,74 @@
+version: 2
+
+macros:
+  - name: filetime_to_timestamp
+    description: >
+      Turns a Windows FILETIME number (100-nanosecond ticks since 1 January 1601, UTC) into a
+      timestamp. AD stores lastLogonTimestamp, pwdLastSet and accountExpires this way. 0 and
+      9223372036854775807 mean "never" in AD, so they come back as null.
+    arguments:
+      - name: column_name
+        type: string
+        description: The column (or SQL expression) holding the FILETIME number.
+
+  - name: normalize_dn
+    description: >
+      Makes a distinguished name comparable: trims it, removes spaces after commas and lowers
+      the case. AD compares DNs case-insensitively, so 'CN=Ava Lowe,OU=Sales' and
+      'cn=ava lowe, ou=sales' are the same object; without this they would not join.
+    arguments:
+      - name: column_name
+        type: string
+        description: The column (or SQL expression) holding the DN.
+
+  - name: has_flag
+    description: >
+      True when one bit is set in a flags number such as userAccountControl or groupType,
+      e.g. has_flag('userAccountControl', 2) = the account is disabled.
+    arguments:
+      - name: column_name
+        type: string
+        description: The column holding the flags number.
+      - name: bit
+        type: integer
+        description: The flag's value (a power of two), e.g. 2 = disabled, 32 = password not required, 65536 = password never expires.
+
+  - name: clean_text
+    description: Trims spaces from a text column and turns empty strings into null.
+    arguments:
+      - name: column_name
+        type: string
+        description: The text column to clean.
+
+  - name: title_case
+    description: Cleans a text column (clean_text) and capitalises the first letter of each word, e.g. '  rIVERTON ' becomes 'Riverton'.
+    arguments:
+      - name: column_name
+        type: string
+        description: The text column to format.
+
+  - name: generate_schema_name
+    description: >
+      Overrides a dbt built-in that decides which schema each model lands in. By default dbt
+      would use main_staging, main_marts and so on; this uses the folder's schema name as is
+      (bronze, staging, intermediate, marts). dbt calls it automatically for every model and seed.
+    arguments:
+      - name: custom_schema_name
+        type: string
+        description: The +schema set for the folder in dbt_project.yml, or none.
+      - name: node
+        type: any
+        description: The model or seed being built (passed by dbt, not used here).
+
+  - name: test_unique_combination
+    description: >
+      A custom generic test, used in YAML as unique_combination. Passes when no combination of
+      the given columns appears more than once, e.g. each user + group pair only once. It does
+      the same job as dbt_utils.unique_combination_of_columns, without needing the dbt_utils package.
+    arguments:
+      - name: model
+        type: relation
+        description: The model being tested (passed by dbt).
+      - name: columns
+        type: list[string]
+        description: The columns that together must be unique, e.g. [user_guid, group_guid].

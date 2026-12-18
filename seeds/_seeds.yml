@@ -3,12 +3,94 @@ version: 2
 seeds:
   - name: raw_ad_users
     description: >
-      Bronze: fake AD user accounts as extracted (scripts/generate_seeds.py). AD attribute
-      names and types: FILETIME numbers in lastLogonTimestamp / pwdLastSet / accountExpires,
-      bit flags in userAccountControl, DNs for distinguishedName and manager.
+      Bronze: fake Active Directory user accounts, exactly as an extract would land them
+      (made by scripts/generate_seeds.py). AD's own attribute names and formats: Windows
+      FILETIME numbers for times, account settings packed into userAccountControl, full
+      distinguished names (DNs) for the account and its manager. Cleaned in stg_ad_users.
+    columns:
+      - name: objectGUID
+        description: The account's permanent unique id. Never changes, even if the account is renamed or moved.
+      - name: objectSid
+        description: Security identifier (S-1-5-21-...), the id Windows uses in file and share permissions.
+      - name: sAMAccountName
+        description: The login name used with the domain, e.g. CORP\alowe (20 characters max).
+      - name: userPrincipalName
+        description: The email-style login name, e.g. alowe@corp.example.com.
+      - name: distinguishedName
+        description: The account's full path in the directory, e.g. CN=Ava Lowe,OU=Sales,OU=Users,DC=corp,DC=example,DC=com. Memberships and managers point at accounts by this value.
+      - name: displayName
+        description: Name shown in address books and sign-in screens. For service accounts, what the account is for.
+      - name: givenName
+        description: First name. Blank for service accounts.
+      - name: sn
+        description: Surname (last name). Blank for service accounts.
+      - name: mail
+        description: Email address. Sometimes blank, sometimes in capitals.
+      - name: employeeID
+        description: HR employee number. Blank for contractors and service accounts.
+      - name: title
+        description: Job title.
+      - name: department
+        description: Department as typed into AD, with inconsistent spellings (FIN, finance, I.T., Ops ...). Sometimes blank.
+      - name: physicalDeliveryOfficeName
+        description: Office or site (Riverside HQ, Lakeview, Remote).
+      - name: manager
+        description: The manager's distinguishedName. Blank for the CEO and service accounts.
+      - name: userAccountControl
+        description: Account settings packed into one number as bit flags. 512 = normal enabled account, +2 = disabled, +32 = password not required, +65536 = password never expires (so 514 = disabled, 66048 = enabled with a non-expiring password).
+      - name: whenCreated
+        description: When the account was created.
+      - name: whenChanged
+        description: When anything on the account last changed, including the periodic logon-time update. Drives the incremental model.
+      - name: lastLogonTimestamp
+        description: Last logon as a Windows FILETIME (100-nanosecond ticks since 1 January 1601). AD only updates it every 9-14 days, so it is approximate. Blank if the account has never logged on.
+      - name: pwdLastSet
+        description: When the password was last changed, as a Windows FILETIME.
+      - name: accountExpires
+        description: When the account stops working, as a Windows FILETIME. 0 or 9223372036854775807 means it never expires.
+      - name: _loaded_at
+        description: When the extract ran. Added by the load, not an AD attribute.
+
   - name: raw_ad_groups
-    description: Bronze, fake AD groups as extracted. groupType packs scope and security/distribution.
+    description: >
+      Bronze: fake AD groups as extracted. Security groups grant access; distribution groups
+      are mailing lists. Scope and type are packed into groupType. Cleaned in stg_ad_groups.
+    columns:
+      - name: objectGUID
+        description: The group's permanent unique id.
+      - name: objectSid
+        description: Security identifier used in permissions.
+      - name: sAMAccountName
+        description: The group's name, e.g. GG-Finance-Users. Prefixes in this fake domain - GG = global group, DL = domain local, UG = universal, Dist = mailing list.
+      - name: cn
+        description: Common name, the first part of the DN. The same as sAMAccountName here.
+      - name: distinguishedName
+        description: The group's full path in the directory. Memberships point at groups by this value.
+      - name: description
+        description: Free-text description. Sometimes blank.
+      - name: groupType
+        description: Scope and type packed into one number. Scope bits - 2 = global, 4 = domain local, 8 = universal. A negative number (the 2147483648 bit set) means a security group, positive means distribution only. E.g. -2147483646 = global security.
+      - name: mail
+        description: Mailing address of a distribution group. Blank for security groups.
+      - name: managedBy
+        description: The owner's distinguishedName. Sometimes blank (no owner).
+      - name: whenCreated
+        description: When the group was created.
+      - name: whenChanged
+        description: When the group last changed (including membership changes).
+      - name: _loaded_at
+        description: When the extract ran.
+
   - name: raw_ad_group_members
     description: >
-      Bronze, the groups' multi-valued member attribute flattened to one row per group + member
-      DN. A member can be a user or another group. Some DNs differ in case or spacing.
+      Bronze: who is in which group. In AD each group has a multi-valued member attribute;
+      the extract flattens it to one row per group + member. A member can be a user or
+      another group (nested groups). Some DNs differ in capital letters or spacing from the
+      users and groups tables, and a few point at accounts that no longer exist.
+    columns:
+      - name: group_distinguishedName
+        description: DN of the group.
+      - name: member_distinguishedName
+        description: DN of the member - a user or a group.
+      - name: _loaded_at
+        description: When the extract ran.

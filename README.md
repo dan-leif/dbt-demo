@@ -124,8 +124,9 @@ seeds/                    bronze: the AD extract as-is
 models/staging/           1. clean   - one view per seed (stg_*)
 models/intermediate/      2. connect - joins and nested groups (int_*)
 models/marts/             3. answer  - final tables (mart_*)
-macros/                   reusable SQL snippets
-tests/                    custom checks
+macros/                   reusable SQL snippets (+ _macros.yml: their docs)
+tests/                    custom checks (+ _tests.yml: their docs)
+scripts/                  generate_seeds.py (fake data), check_docs.py (find undocumented items)
 ```
 
 ### 1. Clean: `models/staging/`
@@ -193,6 +194,19 @@ Copy-Item target\static_index.html docs\index.html
 This makes one self-contained HTML page. GitHub Pages serves `docs/index.html` at the link above, so
 commit and push it after changing models or descriptions. For a local copy with live reload, run
 `dbt docs generate` and then `dbt docs serve`. The docs' front page comes from `models/overview.md`.
+
+Every model, column, seed, macro, macro argument and custom test has a description. Descriptions
+live in the `_*.yml` file next to what they describe. Columns that repeat across layers (the user
+columns in staging and intermediate) are written once as **doc blocks** in `models/_column_docs.md`
+and pulled in with `description: '{{ doc("is_enabled") }}'`. To find anything undocumented, run:
+
+```powershell
+dbt docs generate
+python scripts/check_docs.py
+```
+
+This lists whatever the docs site would show as "not currently documented" and exits with an error if
+it finds anything, so it could also run as a CI check.
 
 ### Column lineage page (dbt-colibri)
 

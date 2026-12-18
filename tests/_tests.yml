@@ -1,0 +1,13 @@
+version: 2
+
+data_tests:
+  - name: members_point_to_real_objects
+    description: >
+      Warning (does not stop the build): lists memberships whose member matches no user and no
+      group in the extract, usually accounts deleted after the group list was read. In the demo
+      data it finds 4.
+  - name: no_disabled_privileged_accounts
+    description: >
+      Warning: lists disabled accounts that are still in Domain Admins or GG-IT-Admins (directly
+      or through nesting). Disabled accounts should lose admin rights. In the demo data it finds
+      one account, in both groups.

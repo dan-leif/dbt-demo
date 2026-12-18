@@ -2,73 +2,139 @@ version: 2
 
 models:
   - name: stg_ad_users
-    description: Cleaned AD users, one row per account.
+    description: >
+      Step 1, clean. One row per AD user account: readable names, Windows timestamps as real
+      dates, userAccountControl decoded into yes/no columns, department spellings merged,
+      DNs normalised so they join. No joins here.
     columns:
       - name: user_guid
-        description: objectGUID, the account's permanent id.
+        description: '{{ doc("user_guid") }}'
         data_tests: [unique, not_null]
+      - name: user_sid
+        description: '{{ doc("user_sid") }}'
       - name: account_name
-        description: sAMAccountName (the login name), lower case.
+        description: '{{ doc("account_name") }}'
         data_tests: [unique, not_null]
+      - name: user_principal_name
+        description: '{{ doc("user_principal_name") }}'
       - name: dn_key
-        description: Normalised distinguished name, used to join memberships and managers.
+        description: '{{ doc("user_dn_key") }}'
         data_tests: [unique, not_null]
+      - name: distinguished_name
+        description: '{{ doc("user_distinguished_name") }}'
+      - name: display_name
+        description: '{{ doc("display_name") }}'
+      - name: first_name
+        description: '{{ doc("first_name") }}'
+      - name: last_name
+        description: '{{ doc("last_name") }}'
+      - name: email
+        description: '{{ doc("user_email") }}'
+      - name: employee_id
+        description: '{{ doc("employee_id") }}'
+      - name: job_title
+        description: '{{ doc("job_title") }}'
       - name: department
-        description: Department with spelling variants merged; null when blank in AD.
+        description: '{{ doc("department") }}'
         data_tests:
           - accepted_values:
               arguments:
                 values: ['Executive', 'Finance', 'HR', 'IT', 'Sales', 'Operations', 'Legal', 'Marketing']
-      - name: account_type
-        description: service (sAMAccountName starts with svc_) or person.
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['person', 'service']
+      - name: office
+        description: '{{ doc("office") }}'
       - name: manager_dn_key
-        description: The manager's normalised DN.
+        description: '{{ doc("manager_dn_key") }}'
         data_tests:
           - relationships:
               arguments:
                 to: ref('stg_ad_users')
                 field: dn_key
+      - name: account_type
+        description: '{{ doc("account_type") }}'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['person', 'service']
+      - name: user_account_control
+        description: '{{ doc("user_account_control") }}'
       - name: is_enabled
-        description: False when the ACCOUNTDISABLE flag (2) is set in userAccountControl.
+        description: '{{ doc("is_enabled") }}'
         data_tests: [not_null]
+      - name: password_never_expires
+        description: '{{ doc("password_never_expires") }}'
+      - name: password_not_required
+        description: '{{ doc("password_not_required") }}'
+      - name: created_at
+        description: '{{ doc("user_created_at") }}'
+      - name: changed_at
+        description: '{{ doc("user_changed_at") }}'
       - name: last_logon_at
-        description: lastLogonTimestamp as a timestamp. AD updates it only every 9-14 days, so it is approximate.
+        description: '{{ doc("last_logon_at") }}'
+      - name: password_last_set_at
+        description: '{{ doc("password_last_set_at") }}'
+      - name: account_expires_at
+        description: '{{ doc("account_expires_at") }}'
+      - name: loaded_at
+        description: '{{ doc("loaded_at") }}'
 
   - name: stg_ad_groups
-    description: Cleaned AD groups, one row per group.
+    description: >
+      Step 1, clean. One row per AD group. groupType is decoded into group_scope and
+      group_category; DNs normalised.
     columns:
       - name: group_guid
+        description: The group's permanent unique id (objectGUID, lower case). The key for groups.
         data_tests: [unique, not_null]
+      - name: group_sid
+        description: Security identifier (objectSid) used in permissions.
       - name: group_name
+        description: The group's name (sAMAccountName), e.g. GG-Finance-Users.
         data_tests: [unique, not_null]
       - name: dn_key
+        description: '{{ doc("group_dn_key") }}'
         data_tests: [unique, not_null]
+      - name: distinguished_name
+        description: The group's distinguished name exactly as AD gave it.
+      - name: description
+        description: The group's description from AD. Null when blank.
       - name: group_scope
-        description: Decoded from groupType.
+        description: Where the group can be used, decoded from groupType - global (members from this domain, usable anywhere), domain local (used to grant permissions inside this domain), universal (across a forest).
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: ['global', 'domain local', 'universal']
       - name: group_category
-        description: security (can grant permissions) or distribution (mailing list only).
+        description: security (can be used to grant access) or distribution (mailing list only), decoded from groupType.
         data_tests:
           - accepted_values:
               arguments:
                 values: ['security', 'distribution']
+      - name: group_type_raw
+        description: The raw groupType number, kept for reference.
+      - name: email
+        description: Mailing address of a distribution group, lower case. Null for most security groups.
+      - name: managed_by_dn_key
+        description: The owner's normalised DN (managedBy). Null when the group has no owner.
+      - name: created_at
+        description: When the group was created (whenCreated).
+      - name: changed_at
+        description: When the group last changed (whenChanged).
+      - name: loaded_at
+        description: '{{ doc("loaded_at") }}'
 
   - name: stg_ad_group_members
-    description: Direct memberships, one row per group + member, DNs normalised.
+    description: >
+      Step 1, clean. One row per direct membership (a group contains a member). The member can
+      be a user or another group. DNs normalised so they match the users and groups tables;
+      exact duplicates dropped.
     data_tests:
       - unique_combination:
           arguments:
             columns: [group_dn_key, member_dn_key]
     columns:
       - name: group_dn_key
+        description: '{{ doc("group_dn_key") }}'
         data_tests:
           - not_null
           - relationships:
@@ -76,5 +142,7 @@ models:
                 to: ref('stg_ad_groups')
                 field: dn_key
       - name: member_dn_key
-        description: A user's or a group's normalised DN. See the members_point_to_real_objects test.
+        description: Normalised DN of the member - a user (matches stg_ad_users.dn_key) or a group (matches stg_ad_groups.dn_key). A few match neither; the members_point_to_real_objects test lists them.
         data_tests: [not_null]
+      - name: loaded_at
+        description: '{{ doc("loaded_at") }}'

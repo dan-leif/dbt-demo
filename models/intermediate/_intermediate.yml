@@ -2,20 +2,89 @@ version: 2
 
 models:
   - name: int_ad_users_enriched
-    description: Incremental. Users with their manager's name attached.
+    description: >
+      Step 2, connect. Incremental: every user from stg_ad_users with their manager's name
+      attached. After the first build, each run only processes accounts whose changed_at
+      (AD whenChanged) is newer than the newest one already in the table.
     columns:
       - name: user_guid
+        description: '{{ doc("user_guid") }}'
         data_tests: [unique, not_null]
+      - name: user_sid
+        description: '{{ doc("user_sid") }}'
+      - name: account_name
+        description: '{{ doc("account_name") }}'
+      - name: user_principal_name
+        description: '{{ doc("user_principal_name") }}'
+      - name: dn_key
+        description: '{{ doc("user_dn_key") }}'
+      - name: distinguished_name
+        description: '{{ doc("user_distinguished_name") }}'
+      - name: display_name
+        description: '{{ doc("display_name") }}'
+      - name: first_name
+        description: '{{ doc("first_name") }}'
+      - name: last_name
+        description: '{{ doc("last_name") }}'
+      - name: email
+        description: '{{ doc("user_email") }}'
+      - name: employee_id
+        description: '{{ doc("employee_id") }}'
+      - name: job_title
+        description: '{{ doc("job_title") }}'
+      - name: department
+        description: '{{ doc("department") }}'
+      - name: office
+        description: '{{ doc("office") }}'
+      - name: manager_dn_key
+        description: '{{ doc("manager_dn_key") }}'
+      - name: account_type
+        description: '{{ doc("account_type") }}'
+      - name: user_account_control
+        description: '{{ doc("user_account_control") }}'
+      - name: is_enabled
+        description: '{{ doc("is_enabled") }}'
+      - name: password_never_expires
+        description: '{{ doc("password_never_expires") }}'
+      - name: password_not_required
+        description: '{{ doc("password_not_required") }}'
+      - name: created_at
+        description: '{{ doc("user_created_at") }}'
+      - name: changed_at
+        description: '{{ doc("user_changed_at") }}'
+      - name: last_logon_at
+        description: '{{ doc("last_logon_at") }}'
+      - name: password_last_set_at
+        description: '{{ doc("password_last_set_at") }}'
+      - name: account_expires_at
+        description: '{{ doc("account_expires_at") }}'
+      - name: loaded_at
+        description: '{{ doc("loaded_at") }}'
+      - name: manager_name
+        description: The manager's display name. Null when no manager is set or the manager's account isn't in the extract.
+      - name: manager_account_name
+        description: The manager's login name.
+      - name: manager_is_enabled
+        description: Whether the manager's account is enabled - false flags people reporting to someone who has left.
 
   - name: int_ad_memberships_resolved
     description: >
-      Recursive walk through nested groups: every group each user is in, directly or
-      through other groups, with the shortest chain.
+      Step 2, connect. A recursive query that follows groups inside groups: one row for every
+      group each user is in, directly or through other groups, with the shortest chain. Stops
+      at loops and after 10 levels.
     data_tests:
       - unique_combination:
           arguments:
             columns: [user_dn_key, group_dn_key]
     columns:
+      - name: user_dn_key
+        description: '{{ doc("user_dn_key") }}'
+      - name: group_dn_key
+        description: '{{ doc("group_dn_key") }}'
       - name: nesting_depth
-        description: 1 = direct member, 2 = through one group, and so on.
+        description: How far up the chain the group is - 1 = the user is listed in it directly, 2 = through one group, and so on.
         data_tests: [not_null]
+      - name: is_direct
+        description: True when nesting_depth is 1.
+      - name: path_group_names
+        description: The shortest chain of group names from the user's direct group up to this group, e.g. [GG-Finance-Users, GG-All-Staff, DL-Intranet-Read].
