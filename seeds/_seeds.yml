@@ -1,11 +1,14 @@
 version: 2
 
 seeds:
-  - name: raw_patients
-    description: Fake patient export (made by scripts/generate_seeds.py). Messy on purpose.
-  - name: raw_providers
-    description: Fake provider list. Specialty casing is inconsistent on purpose.
-  - name: raw_appointments
+  - name: raw_ad_users
     description: >
-      Fake appointment export, Jan-Dec 2026. Status spellings vary, fees are text
-      ("$120", "120.00", blank), and one appointment appears twice.
+      Bronze: fake AD user accounts as extracted (scripts/generate_seeds.py). AD attribute
+      names and types: FILETIME numbers in lastLogonTimestamp / pwdLastSet / accountExpires,
+      bit flags in userAccountControl, DNs for distinguishedName and manager.
+  - name: raw_ad_groups
+    description: Bronze, fake AD groups as extracted. groupType packs scope and security/distribution.
+  - name: raw_ad_group_members
+    description: >
+      Bronze, the groups' multi-valued member attribute flattened to one row per group + member
+      DN. A member can be a user or another group. Some DNs differ in case or spacing.

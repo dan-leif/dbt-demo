@@ -1,7 +1,7 @@
-name: clinic
+name: ad_demo
 version: "1.0.0"
 config-version: 2
-profile: clinic
+profile: ad_demo
 
 model-paths: ["models"]
 seed-paths: ["seeds"]
@@ -12,24 +12,38 @@ snapshot-paths: ["snapshots"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
-# Run-wide "today" so ages and summaries are reproducible. Override with
-#   dbt build --vars '{as_of_date: 2026-12-31}'
+# Rules for the account-health mart. Staleness is measured from the extract's own load
+# time (_loaded_at), not today, so results don't drift as real days pass. Override with
+#   dbt build --vars "{stale_after_days: 60}"
 vars:
-  as_of_date: "2026-12-01"
+  stale_after_days: 90        # enabled accounts with no logon for this long are "stale"
 
 seeds:
-  clinic:
-    +schema: raw
-    # Load every seed column as text: the staging layer does the casting and cleaning.
-    raw_patients:
-      +column_types: {patient_id: varchar, first_name: varchar, last_name: varchar, sex: varchar, date_of_birth: varchar, email: varchar, phone: varchar, city: varchar}
-    raw_providers:
-      +column_types: {provider_id: varchar, provider_name: varchar, specialty: varchar, hired_on: varchar}
-    raw_appointments:
-      +column_types: {appointment_id: varchar, patient_id: varchar, provider_id: varchar, scheduled_at: varchar, status: varchar, visit_type: varchar, fee: varchar, updated_at: varchar}
+  ad_demo:
+    +schema: bronze
+    # Bronze = the extract as it arrived: AD attribute names and AD's own types
+    # (FILETIME numbers as bigint, bit flags as integer). Cleaning happens in staging.
+    raw_ad_users:
+      +column_types:
+        userAccountControl: integer
+        whenCreated: timestamp
+        whenChanged: timestamp
+        lastLogonTimestamp: bigint
+        pwdLastSet: bigint
+        accountExpires: bigint
+        _loaded_at: timestamp
+    raw_ad_groups:
+      +column_types:
+        groupType: integer
+        whenCreated: timestamp
+        whenChanged: timestamp
+        _loaded_at: timestamp
+    raw_ad_group_members:
+      +column_types:
+        _loaded_at: timestamp
 
 models:
-  clinic:
+  ad_demo:
     staging:
       +materialized: view
       +schema: staging
