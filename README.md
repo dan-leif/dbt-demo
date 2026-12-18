@@ -136,7 +136,7 @@ order by risk_count desc;
 ```
 
 VS Code works too: in the *SQL Server (mssql)* extension, connect to the same server name.
-The connection settings are the `sqlserver` target in `profiles.yml`.
+The connection settings are the `sqlserver` target in `profiles.yml`. Starter queries to paste/open: `analyses/explore_in_ssms.sql`.
 
 **How one set of SQL runs on both:** most of the SQL is plain SQL that both databases accept. Where
 they genuinely differ, a macro hides it. dbt's `adapter.dispatch` picks the right version for the
